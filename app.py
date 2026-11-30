@@ -68,6 +68,15 @@ def api_summary():
 
     type_totals = db.type_totals_since(since)
     devices = [row_to_dict(r) for r in db.totals_since(since)]
+    cumulative = db.latest_device_cumulative_by_type()
+    wan_latest = row_to_dict(db.latest_wan())
+    if wan_latest and wan_latest.get("sampled_at"):
+        wan_latest["sampled_at"] = wan_latest["sampled_at"].isoformat(timespec="seconds")
+    wan_points = db.wan_series(since)
+    wan_delta = {
+        "download_bytes": sum(p["download_bytes"] for p in wan_points),
+        "upload_bytes": sum(p["upload_bytes"] for p in wan_points),
+    }
     first = db.first_sample_time()
     coverage_seconds = int((datetime.now() - first).total_seconds()) if first else 0
 
@@ -77,6 +86,11 @@ def api_summary():
             "since": since.isoformat(timespec="seconds"),
             "coverage_start": first.isoformat(timespec="seconds") if first else None,
             "coverage_seconds": max(0, coverage_seconds),
+            "wan_latest": wan_latest,
+            "wan_delta": wan_delta,
+            "device_cumulative": {
+                key: row_to_dict(value) for key, value in cumulative.items()
+            },
             "type_totals": {
                 key: row_to_dict(value) for key, value in type_totals.items()
             },

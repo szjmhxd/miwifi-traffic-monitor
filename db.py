@@ -312,5 +312,35 @@ def first_sample_time():
         conn.close()
 
 
+def latest_wan():
+    conn = connect()
+    try:
+        with conn.cursor(pymysql.cursors.DictCursor) as cur:
+            cur.execute(
+                "SELECT upload, download, upspeed, downspeed, sampled_at "
+                "FROM wan_samples ORDER BY sampled_at DESC, id DESC LIMIT 1"
+            )
+            return cur.fetchone()
+    finally:
+        conn.close()
+
+
+def latest_device_cumulative_by_type():
+    conn = connect()
+    try:
+        with conn.cursor(pymysql.cursors.DictCursor) as cur:
+            cur.execute(
+                """
+                SELECT device_type, SUM(upload) AS upload, SUM(download) AS download
+                FROM device_samples
+                WHERE id IN (SELECT MAX(id) FROM device_samples GROUP BY mac)
+                GROUP BY device_type
+                """
+            )
+            return {row["device_type"]: row for row in cur.fetchall()}
+    finally:
+        conn.close()
+
+
 def day_range(days=7):
     return datetime.now().replace(microsecond=0) - timedelta(days=days)
