@@ -1,3 +1,4 @@
-Flask>=3.0
-requests>=2.31
-PyMySQL>=1.1
+Flask>=3.0,<4
+requests>=2.31,<3
+PyMySQL>=1.1,<2
+charset-normalizer>=3.3,<4

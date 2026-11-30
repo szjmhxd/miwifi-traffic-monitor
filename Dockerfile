@@ -6,7 +6,8 @@ ENV PYTHONUNBUFFERED=1 \
 WORKDIR /app
 
 COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+# 强制使用官方 PyPI：部分 NAS 的默认 pip 镜像缺少 charset-normalizer
+RUN pip install --no-cache-dir --index-url https://pypi.org/simple --timeout 60 --retries 5 -r requirements.txt
 
 COPY . .
 
