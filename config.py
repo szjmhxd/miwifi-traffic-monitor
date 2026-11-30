@@ -28,6 +28,8 @@ MYSQL_USER = os.environ.get("MYSQL_USER", "root")
 MYSQL_PASSWORD = os.environ.get("MYSQL_PASSWORD", "")
 MYSQL_DATABASE = os.environ.get("MYSQL_DATABASE", "miwifi_traffic")
 SAMPLE_INTERVAL = int(os.environ.get("SAMPLE_INTERVAL", "30"))
+WEB_HOST = os.environ.get("WEB_HOST", "127.0.0.1")
+WEB_PORT = int(os.environ.get("WEB_PORT", "5000"))
 
 PUBLIC_KEY = "a2ffa5c9be07488bbb04a3a47d3c5f6a"
 

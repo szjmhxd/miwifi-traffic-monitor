@@ -7,6 +7,7 @@ from flask import Flask, jsonify, render_template, request
 
 import db
 from collector import start_collector_thread
+from config import WEB_HOST, WEB_PORT
 
 app = Flask(__name__)
 
@@ -138,4 +139,4 @@ def api_wan():
 
 if __name__ == "__main__":
     ensure_collector()
-    app.run(host="127.0.0.1", port=5000, debug=False)
+    app.run(host=WEB_HOST, port=WEB_PORT, debug=False)
