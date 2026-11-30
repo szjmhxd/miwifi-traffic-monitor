@@ -30,7 +30,7 @@
     .toolbar { display: flex; gap: 12px; align-items: center; margin-bottom: 16px; }
     select, button { border: 1px solid var(--border); background: var(--card); color: var(--text); padding: 7px 12px; border-radius: 6px; font-size: 13px; cursor: pointer; }
     button:hover, select:hover { border-color: var(--blue); }
-    .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-bottom: 20px; }
+    .cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 20px; }
     .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 18px; }
     .card h3 { margin: 0 0 12px; font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
     .stat { display: flex; justify-content: space-between; font-size: 13px; margin: 6px 0; }
@@ -148,19 +148,34 @@ function fmtDuration(sec) {
 async function loadSummary() {
   const days = document.getElementById('days').value;
   const data = await getJSON('/api/summary?days=' + days);
+  const wan = data.wan_latest || {};
+  const wanDelta = data.wan_delta || {};
   const cards = [];
+
+  cards.push(
+    '<div class="card"><h3><span class="badge mesh">路由器</span> WAN 累计</h3>' +
+    '<div class="stat"><span>累计下载</span><span>' + fmtBytes(wan.download) + '</span></div>' +
+    '<div class="stat"><span>累计上传</span><span>' + fmtBytes(wan.upload) + '</span></div>' +
+    '<div class="stat"><span>采集新增下载</span><span>' + fmtBytes(wanDelta.download_bytes) + '</span></div>' +
+    '<div class="stat"><span>采集新增上传</span><span>' + fmtBytes(wanDelta.upload_bytes) + '</span></div></div>'
+  );
+
   ['client', 'mesh', 'others'].forEach(type => {
-    const t = data.type_totals[type] || {download_bytes: 0, upload_bytes: 0};
+    const c = (data.device_cumulative || {})[type] || {download: 0, upload: 0};
+    const t = (data.type_totals || {})[type] || {download_bytes: 0, upload_bytes: 0};
     cards.push(
-      '<div class="card"><h3>' + typeBadge(type) + ' ' + TYPE_LABEL[type] + '（采集新增）</h3>' +
-      '<div class="stat"><span>下载</span><span>' + fmtBytes(t.download_bytes) + '</span></div>' +
-      '<div class="stat"><span>上传</span><span>' + fmtBytes(t.upload_bytes) + '</span></div></div>'
+      '<div class="card"><h3>' + typeBadge(type) + ' ' + TYPE_LABEL[type] + '累计</h3>' +
+      '<div class="stat"><span>累计下载</span><span>' + fmtBytes(c.download) + '</span></div>' +
+      '<div class="stat"><span>累计上传</span><span>' + fmtBytes(c.upload) + '</span></div>' +
+      '<div class="stat"><span>采集新增下载</span><span>' + fmtBytes(t.download_bytes) + '</span></div>' +
+      '<div class="stat"><span>采集新增上传</span><span>' + fmtBytes(t.upload_bytes) + '</span></div></div>'
     );
   });
+
   document.getElementById('cards').innerHTML = cards.join('');
-  const note = '上方卡片为采集以来新增流量，实际覆盖 ' + fmtDuration(data.coverage_seconds) +
-    '（从 ' + (data.coverage_start ? data.coverage_start.slice(11, 16) : '—') +
-    ' 开始）。表格显示路由器自设备连接以来的累计流量。';
+  const note = '路由器累计自本次开机起；设备累计自各设备连接起，统计起点不同，二者不相等属正常。' +
+    '“采集新增”实际覆盖 ' + fmtDuration(data.coverage_seconds) +
+    '（从 ' + (data.coverage_start ? data.coverage_start.slice(11, 16) : '—') + ' 开始）。';
   document.getElementById('coverageNote').textContent = note;
 }
 
