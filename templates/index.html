@@ -77,6 +77,7 @@
     </select>
     <button id="refresh">刷新</button>
   </div>
+  <div class="hint" id="coverageNote" style="margin-bottom:14px"></div>
 
   <div class="cards" id="cards"></div>
 
@@ -88,15 +89,15 @@
           <th>设备名称</th>
           <th>类型</th>
           <th>MAC</th>
-          <th class="num">下载</th>
-          <th class="num">上传</th>
+          <th class="num">累计下载</th>
+          <th class="num">累计上传</th>
           <th class="num">下行速率</th>
           <th class="num">上行速率</th>
         </tr>
       </thead>
       <tbody id="deviceRows"></tbody>
     </table>
-    <div class="hint">点击设备查看流量曲线。Mesh 子路由的流量单独统计，不计入普通设备。</div>
+    <div class="hint">表格为路由器自设备连接以来的累计值；点击设备查看采集区间流量曲线。Mesh 子路由单独统计，不计入普通设备。</div>
   </div>
 
   <div class="charts">
@@ -105,7 +106,7 @@
       <div class="chart-box"><canvas id="deviceChart"></canvas></div>
     </div>
     <div class="panel">
-      <h2>整网 WAN 流量曲线</h2>
+      <h2>整网 WAN 流量曲线（每采样区间）</h2>
       <div class="chart-box"><canvas id="wanChart"></canvas></div>
     </div>
   </div>
@@ -136,6 +137,14 @@ async function getJSON(url) {
   return r.json();
 }
 
+function fmtDuration(sec) {
+  sec = Number(sec || 0);
+  if (sec < 60) return Math.round(sec) + ' 秒';
+  if (sec < 3600) return (sec / 60).toFixed(1) + ' 分钟';
+  if (sec < 86400) return (sec / 3600).toFixed(1) + ' 小时';
+  return (sec / 86400).toFixed(1) + ' 天';
+}
+
 async function loadSummary() {
   const days = document.getElementById('days').value;
   const data = await getJSON('/api/summary?days=' + days);
@@ -143,32 +152,29 @@ async function loadSummary() {
   ['client', 'mesh', 'others'].forEach(type => {
     const t = data.type_totals[type] || {download_bytes: 0, upload_bytes: 0};
     cards.push(
-      '<div class="card"><h3>' + typeBadge(type) + ' ' + TYPE_LABEL[type] + '</h3>' +
+      '<div class="card"><h3>' + typeBadge(type) + ' ' + TYPE_LABEL[type] + '（采集新增）</h3>' +
       '<div class="stat"><span>下载</span><span>' + fmtBytes(t.download_bytes) + '</span></div>' +
       '<div class="stat"><span>上传</span><span>' + fmtBytes(t.upload_bytes) + '</span></div></div>'
     );
   });
   document.getElementById('cards').innerHTML = cards.join('');
+  const note = '上方卡片为采集以来新增流量，实际覆盖 ' + fmtDuration(data.coverage_seconds) +
+    '（从 ' + (data.coverage_start ? data.coverage_start.slice(11, 16) : '—') +
+    ' 开始）。表格显示路由器自设备连接以来的累计流量。';
+  document.getElementById('coverageNote').textContent = note;
 }
 
 async function loadDevices() {
-  const days = document.getElementById('days').value;
   const filter = document.getElementById('typeFilter').value;
-  const [latest, summary] = await Promise.all([
-    getJSON('/api/devices'),
-    getJSON('/api/summary?days=' + days)
-  ]);
-  const totals = {};
-  summary.devices.forEach(d => totals[d.mac] = d);
+  const latest = await getJSON('/api/devices');
 
   const rows = latest.filter(d => filter === 'all' || d.device_type === filter).map(d => {
-    const t = totals[d.mac] || {download_bytes: 0, upload_bytes: 0};
     return '<tr data-mac="' + (d.mac || '') + '" class="' + (d.mac === selectedMac ? 'selected' : '') + '">' +
       '<td>' + (d.devname || '未知设备') + '</td>' +
       '<td>' + typeBadge(d.device_type) + '</td>' +
       '<td>' + (d.mac || '—') + '</td>' +
-      '<td class="num">' + fmtBytes(t.download_bytes) + '</td>' +
-      '<td class="num">' + fmtBytes(t.upload_bytes) + '</td>' +
+      '<td class="num">' + fmtBytes(d.download) + '</td>' +
+      '<td class="num">' + fmtBytes(d.upload) + '</td>' +
       '<td class="num">' + fmtBytes(d.downspeed) + '/s</td>' +
       '<td class="num">' + fmtBytes(d.upspeed) + '/s</td></tr>';
   });
@@ -228,8 +234,8 @@ async function loadDeviceChart(mac) {
 async function loadWanChart() {
   const data = await getJSON('/api/wan?hours=24');
   const cfg = lineConfig(data.series, [
-    {key: 'download', label: 'WAN 累计下载', color: '#059669'},
-    {key: 'upload', label: 'WAN 累计上传', color: '#f59e0b'}
+    {key: 'download_bytes', label: 'WAN 下载', color: '#059669'},
+    {key: 'upload_bytes', label: 'WAN 上传', color: '#f59e0b'}
   ]);
   if (wanChart) wanChart.destroy();
   wanChart = new Chart(document.getElementById('wanChart'), cfg);
