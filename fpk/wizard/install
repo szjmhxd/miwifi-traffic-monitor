@@ -1,0 +1,26 @@
+[
+  {
+    "stepTitle": "路由器设置",
+    "items": [
+      { "type": "text", "field": "ROUTER_HOST", "label": "路由器管理地址", "initValue": "192.168.10.1", "rules": [{ "name": "required", "message": "请填写路由器地址" }] },
+      { "type": "password", "field": "ROUTER_ADMIN_PASSWORD", "label": "路由器管理密码", "initValue": "", "helpText": "不是 WiFi 密码，也不是小米账号密码", "rules": [{ "name": "required", "message": "请填写路由器管理密码" }] },
+      { "type": "text", "field": "SAMPLE_INTERVAL", "label": "采样间隔（秒）", "initValue": "30", "rules": [{ "name": "required", "message": "请填写采样间隔" }] }
+    ]
+  },
+  {
+    "stepTitle": "MySQL 设置",
+    "items": [
+      { "type": "text", "field": "MYSQL_HOST", "label": "MySQL 地址", "initValue": "192.168.10.77", "rules": [{ "name": "required", "message": "请填写 MySQL 地址" }] },
+      { "type": "text", "field": "MYSQL_PORT", "label": "MySQL 端口", "initValue": "3306", "rules": [{ "name": "required", "message": "请填写 MySQL 端口" }] },
+      { "type": "text", "field": "MYSQL_USER", "label": "MySQL 用户名", "initValue": "root", "rules": [{ "name": "required", "message": "请填写用户名" }] },
+      { "type": "password", "field": "MYSQL_PASSWORD", "label": "MySQL 密码", "initValue": "", "rules": [{ "name": "required", "message": "请填写 MySQL 密码" }] },
+      { "type": "text", "field": "MYSQL_DATABASE", "label": "数据库名", "initValue": "miwifi_traffic", "rules": [{ "name": "required", "message": "请填写数据库名" }] }
+    ]
+  },
+  {
+    "stepTitle": "访问设置",
+    "items": [
+      { "type": "text", "field": "WEB_PORT", "label": "Web 访问端口", "initValue": "5000", "helpText": "安装后通过 http://飞牛NAS IP:此端口 访问", "rules": [{ "name": "required", "message": "请填写访问端口" }] }
+    ]
+  }
+]

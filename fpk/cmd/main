@@ -1,0 +1,26 @@
+#!/bin/sh
+set -e
+
+COMPOSE_DIR="$TRIM_APPDEST/app/docker"
+
+case "$1" in
+  start)
+    cd "$COMPOSE_DIR"
+    docker compose up -d --build
+    ;;
+  stop)
+    cd "$COMPOSE_DIR"
+    docker compose down
+    ;;
+  status)
+    cd "$COMPOSE_DIR"
+    if docker compose ps --status running 2>/dev/null | grep -q "miwifi-traffic-monitor"; then
+      exit 0
+    fi
+    exit 3
+    ;;
+  *)
+    echo "Usage: main {start|stop|status}" >&2
+    exit 1
+    ;;
+esac

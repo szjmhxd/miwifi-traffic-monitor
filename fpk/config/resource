@@ -1,0 +1,10 @@
+{
+  "docker-project": {
+    "projects": [
+      {
+        "name": "miwifi-traffic-monitor",
+        "path": "docker"
+      }
+    ]
+  }
+}

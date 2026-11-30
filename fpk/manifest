@@ -1,0 +1,16 @@
+appname=MiWiFiTrafficMonitor
+version=1.0.0
+display_name=MiWiFi 流量监控
+desc=统计小米路由器下每台设备的外网上传下载流量，区分普通设备、Mesh 子路由与未识别设备。
+source=thirdparty
+platform=all
+maintainer=szjmhxd
+maintainer_url=https://github.com/szjmhxd/miwifi-traffic-monitor
+os_min_version=1.2.0
+desktop_uidir=ui
+desktop_applaunchname=MiWiFiTrafficMonitor.Application
+service_port=5000
+checkport=false
+ctl_stop=true
+disable_authorization_path=true
+changelog=首次发布：支持自动登录路由器、MySQL 持久化、HTML 流量面板。

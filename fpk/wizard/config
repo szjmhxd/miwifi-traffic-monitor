@@ -1,0 +1,26 @@
+[
+  {
+    "stepTitle": "路由器设置",
+    "items": [
+      { "type": "text", "field": "ROUTER_HOST", "label": "路由器管理地址", "initValue": "192.168.10.1" },
+      { "type": "password", "field": "ROUTER_ADMIN_PASSWORD", "label": "路由器管理密码", "initValue": "" },
+      { "type": "text", "field": "SAMPLE_INTERVAL", "label": "采样间隔（秒）", "initValue": "30" }
+    ]
+  },
+  {
+    "stepTitle": "MySQL 设置",
+    "items": [
+      { "type": "text", "field": "MYSQL_HOST", "label": "MySQL 地址", "initValue": "192.168.10.77" },
+      { "type": "text", "field": "MYSQL_PORT", "label": "MySQL 端口", "initValue": "3306" },
+      { "type": "text", "field": "MYSQL_USER", "label": "MySQL 用户名", "initValue": "root" },
+      { "type": "password", "field": "MYSQL_PASSWORD", "label": "MySQL 密码", "initValue": "" },
+      { "type": "text", "field": "MYSQL_DATABASE", "label": "数据库名", "initValue": "miwifi_traffic" }
+    ]
+  },
+  {
+    "stepTitle": "访问设置",
+    "items": [
+      { "type": "text", "field": "WEB_PORT", "label": "Web 访问端口", "initValue": "5000" }
+    ]
+  }
+]

@@ -1,0 +1,1 @@
+{ ".url": { "MiWiFiTrafficMonitor.Application": { "title": "MiWiFi 流量监控", "icon": "images/icon_{0}.png", "type": "url", "protocol": "", "port": "5000", "url": "/", "allUsers": false } } }
