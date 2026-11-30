@@ -1,0 +1,25 @@
+# Secrets and local configuration
+.env
+*.env
+config.local.py
+secrets.*
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# Logs and local data
+*.log
+*.csv
+*.db
+*.sqlite3
+data/
+
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
