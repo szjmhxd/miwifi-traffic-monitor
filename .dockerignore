@@ -1,0 +1,16 @@
+.git
+.gitignore
+.env
+*.env
+__pycache__/
+*.py[cod]
+*.log
+*.csv
+*.db
+*.sqlite3
+data/
+fpk/dist/
+.venv/
+venv/
+.DS_Store
+Thumbs.db
