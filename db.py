@@ -271,6 +271,7 @@ def device_series(mac, since):
 
 
 def wan_series(since):
+    """Return per-interval WAN deltas instead of cumulative counters."""
     conn = connect()
     try:
         with conn.cursor(pymysql.cursors.DictCursor) as cur:
@@ -281,7 +282,32 @@ def wan_series(since):
                 """,
                 (since,),
             )
-            return cur.fetchall()
+            rows = cur.fetchall()
+    finally:
+        conn.close()
+
+    result = []
+    prev = None
+    for row in rows:
+        item = dict(row)
+        if prev is None or row["upload"] < prev["upload"] or row["download"] < prev["download"]:
+            item["upload_bytes"] = 0
+            item["download_bytes"] = 0
+        else:
+            item["upload_bytes"] = row["upload"] - prev["upload"]
+            item["download_bytes"] = row["download"] - prev["download"]
+        result.append(item)
+        prev = row
+    return result
+
+
+def first_sample_time():
+    conn = connect()
+    try:
+        with conn.cursor() as cur:
+            cur.execute("SELECT MIN(sampled_at) FROM device_traffic")
+            row = cur.fetchone()
+            return row[0] if row else None
     finally:
         conn.close()
 

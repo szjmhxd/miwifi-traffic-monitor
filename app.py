@@ -68,11 +68,15 @@ def api_summary():
 
     type_totals = db.type_totals_since(since)
     devices = [row_to_dict(r) for r in db.totals_since(since)]
+    first = db.first_sample_time()
+    coverage_seconds = int((datetime.now() - first).total_seconds()) if first else 0
 
     return jsonify(
         {
             "days": days,
             "since": since.isoformat(timespec="seconds"),
+            "coverage_start": first.isoformat(timespec="seconds") if first else None,
+            "coverage_seconds": max(0, coverage_seconds),
             "type_totals": {
                 key: row_to_dict(value) for key, value in type_totals.items()
             },
