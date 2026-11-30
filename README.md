@@ -58,7 +58,23 @@ python app.py
 
 ### 方式一：Docker Compose（推荐）
 
-1. 把整个仓库复制到飞牛 NAS 的目录，例如 `/vol1/1000/docker/miwifi-traffic-monitor`。
+1. 把项目复制到飞牛 NAS 的目录，例如 `/vol1/1000/docker/miwifi-traffic-monitor`。
+   Compose 构建只需要这几个文件（`.git`、`fpk/`、`README.md` 都不用传）：
+
+   ```
+   .env                  # 已填好密码的配置
+   Dockerfile
+   docker-compose.yml
+   .dockerignore
+   requirements.txt
+   app.py
+   collector.py
+   config.py
+   db.py
+   miwifi_client.py
+   templates/index.html
+   ```
+
 2. 在该目录复制 `.env.example` 为 `.env`，填写路由器管理密码和 MySQL 密码。
 3. 启动：
 
@@ -67,9 +83,11 @@ python app.py
    docker compose up -d --build
    ```
 
+   飞牛图形界面：「Docker → 项目 → 创建项目」，路径选上述目录，来源选「创建 docker-compose.yml」并粘贴本仓库 `docker-compose.yml` 的内容，勾选「创建项目后立即启动」。
+
 4. 浏览器打开 `http://飞牛NAS IP:5000`。
 
-容器会随 Docker 服务重启自动恢复。修改 `.env` 后执行 `docker compose up -d` 即可生效。
+容器会随 Docker 服务重启自动恢复。修改 `.env` 后到项目页点「重新构建」或执行 `docker compose up -d --build` 即可生效。密码只通过 `env_file: .env` 注入容器，`docker-compose.yml` 里没有任何明文密码。
 
 ### 方式二：打包成 .fpk 安装到应用中心
 
