@@ -52,4 +52,59 @@ python app.py
 
 - 路由器管理密码与 MySQL 密码只从环境变量读取，不写入源码或仓库。
 - `stok` 只在内存中缓存，不持久化。
-- Web 界面默认只监听本机；如需局域网访问，请自行设置防火墙并做好访问控制。
+- Web 界面默认只监听本机；容器中通过 `WEB_HOST=0.0.0.0` 监听全部网卡。
+
+## 部署到飞牛 NAS
+
+### 方式一：Docker Compose（推荐）
+
+1. 把整个仓库复制到飞牛 NAS 的目录，例如 `/vol1/1000/docker/miwifi-traffic-monitor`。
+2. 在该目录复制 `.env.example` 为 `.env`，填写路由器管理密码和 MySQL 密码。
+3. 启动：
+
+   ```bash
+   cd /vol1/1000/docker/miwifi-traffic-monitor
+   docker compose up -d --build
+   ```
+
+4. 浏览器打开 `http://飞牛NAS IP:5000`。
+
+容器会随 Docker 服务重启自动恢复。修改 `.env` 后执行 `docker compose up -d` 即可生效。
+
+### 方式二：打包成 .fpk 安装到应用中心
+
+仓库里的 `fpk/` 目录是符合 fnOS 规范的应用模板，已包含：
+
+- `manifest`、`config/privilege`、`config/resource`
+- `cmd/` 生命周期脚本与 `main`（start / stop / status）
+- `wizard/` 安装向导，可在安装时填写路由器和 MySQL 配置
+- `app/docker/docker-compose.yaml`（在设备上构建镜像）
+- `app/server/` 完整源码副本
+- 包图标与桌面入口图标
+
+打包步骤：
+
+```bash
+# 安装 fnpack（1.2.3 或更新版本）后，在 fpk 目录执行
+cd fpk
+fnpack build
+```
+
+生成的 `.fpk` 文件可通过飞牛「应用中心 → 设置 → 手动安装应用」安装。安装向导里填写：
+
+- 路由器管理地址与管理密码
+- MySQL 地址、端口、用户名、密码、数据库名
+- 采样间隔和 Web 访问端口
+
+如果 `cmd/` 脚本没有执行权限，先在 NAS 上执行：
+
+```bash
+chmod +x cmd/*
+```
+
+注意：`fpk/app/server` 是源码副本。修改主目录代码后，重新部署或重新打包前需要先同步：
+
+```bash
+cp app.py collector.py config.py db.py miwifi_client.py requirements.txt Dockerfile fpk/app/server/
+cp templates/index.html fpk/app/server/templates/
+```
