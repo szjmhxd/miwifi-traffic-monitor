@@ -27,7 +27,7 @@
     header h1 { font-size: 18px; font-weight: 600; margin: 0; }
     header .meta { font-size: 12px; color: #9ca3af; }
     .container { max-width: 1280px; margin: 24px auto; padding: 0 24px; }
-    .toolbar { display: flex; gap: 12px; align-items: center; margin-bottom: 16px; }
+    .toolbar { display: flex; gap: 12px; align-items: center; margin-bottom: 16px; flex-wrap: wrap; }
     select, button { border: 1px solid var(--border); background: var(--card); color: var(--text); padding: 7px 12px; border-radius: 6px; font-size: 13px; cursor: pointer; }
     button:hover, select:hover { border-color: var(--blue); }
     .cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 20px; }
@@ -41,6 +41,7 @@
     .badge.others { background: var(--gray-bg); color: var(--gray); }
     .panel { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 18px; margin-bottom: 20px; }
     .panel h2 { font-size: 15px; margin: 0 0 14px; font-weight: 600; }
+    .panel h3 { font-size: 13px; margin: 0 0 8px; font-weight: 600; color: var(--muted); }
     table { width: 100%; border-collapse: collapse; font-size: 13px; }
     th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--border); }
     th { color: var(--muted); font-weight: 500; font-size: 12px; }
@@ -50,8 +51,13 @@
     .num { text-align: right; font-variant-numeric: tabular-nums; }
     .charts { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
     .chart-box { position: relative; height: 280px; }
+    .chart-box.tall { height: auto; min-height: 280px; }
     .hint { font-size: 12px; color: var(--muted); margin-top: 8px; }
-    @media (max-width: 900px) { .cards { grid-template-columns: 1fr; } .charts { grid-template-columns: 1fr; } }
+    .ratio-mini { display: flex; height: 6px; border-radius: 3px; overflow: hidden; min-width: 76px; background: var(--border); }
+    .ratio-mini i { display: block; height: 100%; }
+    .ratio-label { font-size: 11px; color: var(--muted); margin-top: 3px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .ratio-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    @media (max-width: 900px) { .cards { grid-template-columns: 1fr; } .charts, .ratio-grid { grid-template-columns: 1fr; } }
   </style>
 </head>
 <body>
@@ -75,6 +81,11 @@
       <option value="mesh">Mesh 子路由</option>
       <option value="others">未识别</option>
     </select>
+    <label for="ratioSource">比例口径</label>
+    <select id="ratioSource">
+      <option value="cumulative" selected>累计值</option>
+      <option value="delta">采集新增</option>
+    </select>
     <button id="refresh">刷新</button>
   </div>
   <div class="hint" id="coverageNote" style="margin-bottom:14px"></div>
@@ -91,13 +102,35 @@
           <th>MAC</th>
           <th class="num">累计下载</th>
           <th class="num">累计上传</th>
+          <th>上下载比例</th>
           <th class="num">下行速率</th>
           <th class="num">上行速率</th>
         </tr>
       </thead>
       <tbody id="deviceRows"></tbody>
     </table>
-    <div class="hint">表格为路由器自设备连接以来的累计值；点击设备查看采集区间流量曲线。Mesh 子路由单独统计，不计入普通设备。</div>
+    <div class="hint">累计值为路由器自设备连接以来的统计；比例按上面选择的口径计算。点击设备查看曲线和该设备的比例图。Mesh 子路由单独统计，不计入普通设备。</div>
+  </div>
+
+  <div class="panel">
+    <h2>上下载流量比例</h2>
+    <div class="ratio-grid">
+      <div>
+        <h3>设备汇总（全部设备）</h3>
+        <div class="chart-box"><canvas id="aggregateRatioChart"></canvas></div>
+      </div>
+      <div>
+        <h3 id="selectedRatioTitle">选中设备</h3>
+        <div class="chart-box"><canvas id="selectedRatioChart"></canvas></div>
+      </div>
+    </div>
+    <div class="hint" id="ratioNote"></div>
+  </div>
+
+  <div class="panel">
+    <h2>各设备上下载比例</h2>
+    <div class="chart-box tall" id="perDeviceRatioBox"><canvas id="perDeviceRatioChart"></canvas></div>
+    <div class="hint">显示当前设备类型筛选下的设备；鼠标悬停可看实际字节数。</div>
   </div>
 
   <div class="charts">
@@ -116,7 +149,12 @@
 const TYPE_LABEL = {client: '普通设备', mesh: 'Mesh 子路由', others: '未识别'};
 let deviceChart = null;
 let wanChart = null;
+let aggregateRatioChart = null;
+let selectedRatioChart = null;
+let perDeviceRatioChart = null;
 let selectedMac = null;
+let latestDevices = [];
+let summaryDevices = {};
 
 function fmtBytes(n) {
   n = Number(n || 0);
@@ -145,12 +183,151 @@ function fmtDuration(sec) {
   return (sec / 86400).toFixed(1) + ' 天';
 }
 
+function ratioParts(d) {
+  const source = document.getElementById('ratioSource').value;
+  const s = source === 'delta' ? (summaryDevices[d.mac] || {}) : d;
+  const down = Number(source === 'delta' ? (s.download_bytes || 0) : (s.download || 0));
+  const up = Number(source === 'delta' ? (s.upload_bytes || 0) : (s.upload || 0));
+  const total = down + up;
+  const downPct = total ? Math.round(down / total * 100) : 0;
+  return {down: down, up: up, total: total, downPct: downPct, upPct: total ? 100 - downPct : 0};
+}
+
+function miniRatio(d) {
+  const r = ratioParts(d);
+  return '<div class="ratio-mini"><i style="width:' + r.downPct + '%;background:#2563eb"></i>' +
+    '<i style="width:' + r.upPct + '%;background:#dc2626"></i></div>' +
+    '<div class="ratio-label">↓' + r.downPct + '% ↑' + r.upPct + '%</div>';
+}
+
+function donutConfig(down, up) {
+  const total = down + up;
+  return {
+    type: 'doughnut',
+    data: {
+      labels: ['下载', '上传'],
+      datasets: [{
+        data: [down, up],
+        backgroundColor: ['#2563eb', '#dc2626'],
+        borderColor: '#ffffff',
+        borderWidth: 2
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      cutout: '62%',
+      plugins: {
+        legend: {position: 'bottom'},
+        tooltip: {
+          callbacks: {
+            label: ctx => {
+              const v = Number(ctx.parsed || 0);
+              const pct = total ? (v / total * 100).toFixed(1) : '0.0';
+              return ctx.label + '：' + fmtBytes(v) + '（' + pct + '%）';
+            }
+          }
+        }
+      }
+    }
+  };
+}
+
+function stackedBarConfig(devices) {
+  const rows = devices.slice(0, 60);
+  return {
+    type: 'bar',
+    data: {
+      labels: rows.map(d => d.devname || d.mac || '未知设备'),
+      datasets: [
+        {label: '下载占比', data: rows.map(d => ratioParts(d).downPct), backgroundColor: '#2563eb', borderRadius: 3},
+        {label: '上传占比', data: rows.map(d => ratioParts(d).upPct), backgroundColor: '#dc2626', borderRadius: 3}
+      ]
+    },
+    options: {
+      indexAxis: 'y',
+      responsive: true,
+      maintainAspectRatio: false,
+      scales: {
+        x: {stacked: true, min: 0, max: 100, ticks: {callback: v => v + '%'}},
+        y: {stacked: true, ticks: {autoSkip: false}}
+      },
+      plugins: {
+        legend: {position: 'top'},
+        tooltip: {
+          callbacks: {
+            afterBody: items => {
+              const d = rows[items[0].dataIndex];
+              const r = ratioParts(d);
+              return ['下载 ' + fmtBytes(r.down), '上传 ' + fmtBytes(r.up)];
+            }
+          }
+        }
+      }
+    }
+  };
+}
+
+function renderAggregateRatio() {
+  let down = 0, up = 0;
+  latestDevices.forEach(d => {
+    const r = ratioParts(d);
+    down += r.down;
+    up += r.up;
+  });
+  if (aggregateRatioChart) aggregateRatioChart.destroy();
+  aggregateRatioChart = new Chart(document.getElementById('aggregateRatioChart'), donutConfig(down, up));
+}
+
+function renderSelectedRatio() {
+  const d = latestDevices.find(x => (x.mac || '') === (selectedMac === null ? '__none__' : selectedMac));
+  const r = d ? ratioParts(d) : {down: 0, up: 0};
+  document.getElementById('selectedRatioTitle').textContent = d ? ('选中设备：' + (d.devname || '未知设备')) : '选中设备：未选择';
+  if (selectedRatioChart) selectedRatioChart.destroy();
+  selectedRatioChart = new Chart(document.getElementById('selectedRatioChart'), donutConfig(r.down, r.up));
+}
+
+function filteredDevices() {
+  const filter = document.getElementById('typeFilter').value;
+  return latestDevices.filter(d => filter === 'all' || d.device_type === filter);
+}
+
+function renderPerDeviceRatio() {
+  const rows = filteredDevices();
+  const box = document.getElementById('perDeviceRatioBox');
+  box.style.height = Math.max(280, rows.length * 30 + 70) + 'px';
+  if (perDeviceRatioChart) perDeviceRatioChart.destroy();
+  perDeviceRatioChart = new Chart(document.getElementById('perDeviceRatioChart'), stackedBarConfig(rows));
+}
+
+function renderRatioCharts() {
+  renderAggregateRatio();
+  renderSelectedRatio();
+  renderPerDeviceRatio();
+  const source = document.getElementById('ratioSource').value;
+  document.getElementById('ratioNote').textContent = source === 'cumulative'
+    ? '当前按路由器累计值计算（自各设备连接起）；汇总为全部设备相加，与 WAN 累计起算点不同。'
+    : '当前按采集新增计算（程序启动后的采样增量，受实际采集时长限制）。';
+}
+
+function selectDevice(mac) {
+  selectedMac = mac;
+  document.querySelectorAll('#deviceRows tr').forEach(x => {
+    x.classList.toggle('selected', x.dataset.mac === mac);
+  });
+  if (mac !== null) loadDeviceChart(mac);
+  renderSelectedRatio();
+}
+
 async function loadSummary() {
   const days = document.getElementById('days').value;
   const data = await getJSON('/api/summary?days=' + days);
   const wan = data.wan_latest || {};
   const wanDelta = data.wan_delta || {};
   const cards = [];
+
+  summaryDevices = {};
+  (data.devices || []).forEach(d => { summaryDevices[d.mac] = d; });
 
   cards.push(
     '<div class="card"><h3><span class="badge mesh">路由器</span> WAN 累计</h3>' +
@@ -180,29 +357,37 @@ async function loadSummary() {
 }
 
 async function loadDevices() {
-  const filter = document.getElementById('typeFilter').value;
-  const latest = await getJSON('/api/devices');
-
-  const rows = latest.filter(d => filter === 'all' || d.device_type === filter).map(d => {
+  latestDevices = await getJSON('/api/devices');
+  const rows = filteredDevices().map(d => {
     return '<tr data-mac="' + (d.mac || '') + '" class="' + (d.mac === selectedMac ? 'selected' : '') + '">' +
       '<td>' + (d.devname || '未知设备') + '</td>' +
       '<td>' + typeBadge(d.device_type) + '</td>' +
       '<td>' + (d.mac || '—') + '</td>' +
       '<td class="num">' + fmtBytes(d.download) + '</td>' +
       '<td class="num">' + fmtBytes(d.upload) + '</td>' +
+      '<td>' + miniRatio(d) + '</td>' +
       '<td class="num">' + fmtBytes(d.downspeed) + '/s</td>' +
       '<td class="num">' + fmtBytes(d.upspeed) + '/s</td></tr>';
   });
-  document.getElementById('deviceRows').innerHTML = rows.join('') || '<tr><td colspan="7">暂无数据</td></tr>';
+  document.getElementById('deviceRows').innerHTML = rows.join('') || '<tr><td colspan="8">暂无数据</td></tr>';
 
   document.querySelectorAll('#deviceRows tr[data-mac]').forEach(tr => {
-    tr.addEventListener('click', () => {
-      selectedMac = tr.dataset.mac;
-      document.querySelectorAll('#deviceRows tr').forEach(x => x.classList.remove('selected'));
-      tr.classList.add('selected');
-      if (selectedMac) loadDeviceChart(selectedMac);
-    });
+    tr.addEventListener('click', () => selectDevice(tr.dataset.mac));
   });
+
+  const visible = filteredDevices();
+  if (selectedMac !== null && !visible.some(d => (d.mac || '') === selectedMac)) {
+    selectedMac = null;
+  }
+  if (selectedMac === null && visible.length) {
+    selectedMac = visible[0].mac || '';
+  }
+  document.querySelectorAll('#deviceRows tr').forEach(x => {
+    x.classList.toggle('selected', x.dataset.mac === selectedMac);
+  });
+
+  renderRatioCharts();
+  if (selectedMac !== null) loadDeviceChart(selectedMac);
 }
 
 function lineConfig(series, valueKeys) {
@@ -237,7 +422,8 @@ function lineConfig(series, valueKeys) {
 
 async function loadDeviceChart(mac) {
   const data = await getJSON('/api/series?mac=' + encodeURIComponent(mac) + '&hours=24');
-  document.getElementById('deviceChartTitle').textContent = '设备流量曲线：' + (mac || '未知');
+  const d = latestDevices.find(x => (x.mac || '') === mac);
+  document.getElementById('deviceChartTitle').textContent = '设备流量曲线：' + (d ? (d.devname || '未知设备') : (mac || '未知设备'));
   const cfg = lineConfig(data.series, [
     {key: 'download_bytes', label: '下载', color: '#2563eb'},
     {key: 'upload_bytes', label: '上传', color: '#dc2626'}
@@ -260,12 +446,14 @@ async function refreshAll() {
   await loadSummary();
   await loadDevices();
   await loadWanChart();
-  if (selectedMac) await loadDeviceChart(selectedMac);
 }
 
 document.getElementById('refresh').addEventListener('click', refreshAll);
 document.getElementById('days').addEventListener('change', refreshAll);
 document.getElementById('typeFilter').addEventListener('change', loadDevices);
+document.getElementById('ratioSource').addEventListener('change', () => {
+  loadDevices();
+});
 
 refreshAll().catch(e => console.error(e));
 setInterval(() => refreshAll().catch(e => console.error(e)), 30000);
